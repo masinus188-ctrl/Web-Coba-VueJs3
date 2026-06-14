@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tugas Praktik 3 Vue.js | SITTA UT</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+</head>
+<body>
+  <div id="app" class="page-wrap">
+    <!-- Indikator 1 & 8: Custom element Vue Component -->
+    <app-navbar aktif="beranda"></app-navbar>
+
+    <main class="landing-wrap">
+      <header class="landing-header-logo">
+        <img src="assets/logo-ut.png" alt="Logo_UT" />
+      </header>
+
+      <!-- Indikator 2: mustaches + computed property -->
+      <h1 class="landing-greet">{{ greeting }},
+        <span v-if="namaUser.trim()">{{ $filters.kapital(namaUser) }}!</span>
+        <span v-else>selamat datang di Aplikasi SITTA UT.</span>
+      </h1>
+
+      <!-- Indikator 7: filter tanggalPanjang & jam -->
+      <p class="landing-sub">
+        Hari ini <strong>{{ $filters.tanggalPanjang(sekarang) }}</strong>
+        &middot; pukul <strong>{{ $filters.jam(sekarang) }}</strong>
+      </p>
+
+      <!-- Indikator 3: v-if / v-else-if / v-else berdasar waktu -->
+      <div class="time-banner" v-if="waktuKode === 'pagi'">
+        <i class="fa-solid fa-sun"></i>
+        Mulai hari dengan semangat! Selamat bekerja pagi ini.
+      </div>
+      <div class="time-banner time-banner-siang" v-else-if="waktuKode === 'siang'">
+        <i class="fa-solid fa-cloud-sun"></i>
+        Siang yang produktif! Jangan lupa istirahat sejenak.
+      </div>
+      <div class="time-banner time-banner-sore" v-else-if="waktuKode === 'sore'">
+        <i class="fa-solid fa-cloud"></i>
+        Selamat sore! Saatnya menyelesaikan pekerjaan hari ini.
+      </div>
+      <div class="time-banner time-banner-malam" v-else>
+        <i class="fa-solid fa-moon"></i>
+        Selamat malam! Jangan lupa beristirahat.
+      </div>
+
+      <!-- Indikator 2: v-html untuk pengumuman berformat HTML -->
+      <div class="announcement" v-html="pengumuman"></div>
+
+      <!-- Indikator 4: v-model two-way binding + keyboard handler @keyup.enter -->
+      <div class="personalize-section">
+        <label class="name-label">
+          <i class="fa-solid fa-user-pen"></i> Personalisasi — Nama Anda:
+          <input
+            v-model="namaUser"
+            type="text"
+            placeholder="Ketik nama Anda lalu tekan Enter…"
+            class="input-search input-name"
+            @keyup.enter="simpanNama"
+          />
+        </label>
+        <!-- Indikator 3: v-show — tampil hanya jika ada pesan sambutan -->
+        <div class="alert alert-success" v-show="pesanSambutan" v-html="pesanSambutan"></div>
+        <!-- Indikator 5 watcher feedback: notifikasi perubahan greeting -->
+        <div class="alert alert-warn" v-show="pesanWatcher">
+          <i class="fa-solid fa-bell"></i> {{ pesanWatcher }}
+        </div>
+      </div>
+
+      <!-- Toggle panel indikator (v-show + @click mouse handler) -->
+      <div class="toggle-bar">
+        <!-- Indikator 4: v-bind :class kondisional -->
+        <button
+          class="btn btn-ghost"
+          :class="{ 'btn-active': tampilInfo }"
+          @click="tampilInfo = !tampilInfo"
+        >
+          <i :class="tampilInfo ? 'fa-solid fa-chevron-up' : 'fa-solid fa-chevron-down'"></i>
+          {{ tampilInfo ? 'Sembunyikan' : 'Tampilkan' }} Indikator Capaian
+        </button>
+      </div>
+
+      <!-- Indikator 3: v-show — panel bisa dilipat/dibuka -->
+      <section class="indikator" v-show="tampilInfo">
+        <h2><i class="fa-solid fa-list-check"></i> Indikator Capaian Tugas Praktik 3</h2>
+        <!-- Indikator 6: v-for ZERO-BASED number index -->
+        <ol class="indikator-list">
+          <li v-for="(it, idx) in indikator" :key="idx">
+            <strong>{{ idx + 1 }}.</strong> {{ it }}
+          </li>
+        </ol>
+      </section>
+
+      <section class="landing-menu">
+        <a href="stok.html" class="landing-card">
+          <img src="assets/bahan-ajar.png" alt="Stok" />
+          <h2>Stok Bahan Ajar</h2>
+          <p>Daftar, filter, modal detail, dan tambah stok bahan ajar UT (BMP).</p>
+          <span class="landing-cta">Buka Halaman <i class="fa-solid fa-arrow-right"></i></span>
+        </a>
+        <a href="tracking.html" class="landing-card">
+          <img src="assets/tracking.png" alt="Tracking" />
+          <h2>Tracking DO</h2>
+          <p>Lacak progress pengiriman Delivery Order (DO) ke mahasiswa.</p>
+          <span class="landing-cta">Buka Halaman <i class="fa-solid fa-arrow-right"></i></span>
+        </a>
+      </section>
+
+      <!-- Indikator 2: v-text untuk footer -->
+      <footer class="landing-footer">
+        <span v-text="footerText"></span>
+      </footer>
+    </main>
+  </div>
+
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <script src="js/filters.js"></script>
+  <script src="js/components/AppNavbar.js"></script>
+  <script>
+    const { createApp } = Vue;
+    const app = createApp({
+      data() {
+        return {
+          sekarang: new Date(),
+          tahun:    new Date().getFullYear(),
+          namaUser: "",
+          pesanSambutan: "",
+          pesanWatcher:  "",
+          tampilInfo: true,
+          indikator: [
+            "Organisasi kode dengan Vue Component & Template",
+            "Menampilkan data (mustaches, v-text, v-html)",
+            "Conditional (v-if / v-else-if / v-else / v-show)",
+            "Data binding (v-bind, v-model) + computed/methods",
+            "Watcher (minimal 2)",
+            "Pengolahan Array via v-for (zero-based & name-based)",
+            "Formatting teks via konsep filter",
+            "Custom element, Vue Component, Property Template"
+          ]
+        };
+      },
+
+      // Indikator 4: Computed Property
+      computed: {
+        greeting() {
+          const h = this.sekarang.getHours();
+          if (h >= 4  && h < 10) return "Selamat Pagi";
+          if (h >= 10 && h < 15) return "Selamat Siang";
+          if (h >= 15 && h < 18) return "Selamat Sore";
+          return "Selamat Malam";
+        },
+        // Kode waktu untuk v-if/v-else-if/v-else di template (Indikator 3)
+        waktuKode() {
+          const h = this.sekarang.getHours();
+          if (h >= 4  && h < 10) return "pagi";
+          if (h >= 10 && h < 15) return "siang";
+          if (h >= 15 && h < 18) return "sore";
+          return "malam";
+        },
+        footerText() {
+          return `© ${this.tahun} Tugas Praktik 3 — Vue.js (SITTA UT)`;
+        },
+        // Indikator 2: v-html — teks berformat HTML
+        pengumuman() {
+          return `<strong><i class="fa-solid fa-circle-info"></i> Info:</strong>
+            Aplikasi ini adalah implementasi <em>Tugas Praktik 3</em> Vue.js &mdash;
+            mendemonstrasikan komponen, directive, watcher, filter, dan event handler Vue 3.`;
+        }
+      },
+
+      // Indikator 4: Methods
+      methods: {
+        simpanNama() {
+          if (this.namaUser.trim().length >= 2) {
+            this.pesanSambutan =
+              `Halo, <strong>${this.$filters.kapital(this.namaUser)}</strong>! Selamat menggunakan SITTA. 👋`;
+          }
+        }
+      },
+
+      // Indikator 5: WATCHERS (2 watcher aktif dan bermakna)
+      watch: {
+        // Watcher 1: pantau perubahan nama pengguna (two-way binding feedback)
+        namaUser(nilaiBaru) {
+          if (nilaiBaru.trim().length >= 2) {
+            this.pesanSambutan =
+              `Halo, <strong>${this.$filters.kapital(nilaiBaru)}</strong>! Selamat menggunakan SITTA. 👋`;
+          } else {
+            this.pesanSambutan = "";
+          }
+        },
+
+        // Watcher 2: pantau perubahan greeting saat waktu berganti (misal pagi → siang)
+        greeting(nilaiBaru, nilaiLama) {
+          if (nilaiLama && nilaiBaru !== nilaiLama) {
+            this.pesanWatcher =
+              `⏰ Waktu berganti! Salam berubah dari "${nilaiLama}" menjadi "${nilaiBaru}".`;
+            setTimeout(() => (this.pesanWatcher = ""), 5000);
+          }
+        }
+      },
+
+      mounted() {
+        // Perbarui jam tiap menit — memicu reaktivitas greeting & waktuKode
+        setInterval(() => (this.sekarang = new Date()), 60000);
+      }
+    });
+
+    // Indikator 7: registrasi filter global (Vue 3 via globalProperties)
+    app.config.globalProperties.$filters = SittaFilters;
+    // Indikator 1 & 8: registrasi custom element Vue Component
+    app.component("app-navbar", AppNavbar);
+    app.mount("#app");
+  </script>
+</body>
+</html>

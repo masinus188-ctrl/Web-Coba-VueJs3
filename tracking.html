@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tracking DO | Tugas Praktik 3 Vue.js</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+</head>
+<body>
+  <!-- ESC ditangani via window.addEventListener di tracking-app.js (lebih reliabel) -->
+  <div id="app" class="page-wrap">
+
+    <app-navbar aktif="tracking"></app-navbar>
+
+    <main class="page-main">
+      <header class="page-header">
+        <h1>Tracking Delivery Order</h1>
+        <p>
+          Masukkan Nomor DO untuk melacak progress pengiriman. Format:
+          <code>DOYYYY-NNNN</code>. Contoh: <code>DO2025-0001</code>.
+          <kbd>Esc</kbd> untuk reset pencarian.
+        </p>
+      </header>
+
+      <section class="form-section">
+        <form @submit.prevent="cari" class="form-tracking">
+          <label class="form-wide">
+            Nomor DO / Resi
+            <input
+              v-model="query"
+              type="text"
+              placeholder="DO2025-0001"
+              :class="{ 'input-error': sudahMencari && !isQueryValid && query.trim() }"
+              @keyup.enter="cari"
+            />
+          </label>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary" :disabled="!query.trim()">
+              <i class="fa-solid fa-magnifying-glass"></i> Cari
+            </button>
+            <button type="button" class="btn btn-ghost" @click="reset">Reset</button>
+          </div>
+          <!-- Indikator 3: v-if untuk pesan format tidak valid -->
+          <div v-if="sudahMencari && !isQueryValid && query.trim()" class="alert alert-error form-wide">
+            Format Nomor DO tidak valid. Gunakan format <strong>DOYYYY-NNNN</strong>
+            (contoh: DO2025-0001).
+          </div>
+        </form>
+      </section>
+
+      <!-- Hasil pencarian: 3 state — v-if / v-else-if / v-else (Indikator 3) -->
+      <section class="tracking-result">
+        <div v-if="!sudahMencari" class="empty-state">
+          <i class="fa-solid fa-magnifying-glass fa-2x"></i>
+          <p>Masukkan Nomor DO untuk melihat detail pengiriman.</p>
+        </div>
+        <div v-else-if="!hasil" class="empty-state empty-error">
+          <i class="fa-solid fa-circle-exclamation fa-2x"></i>
+          <p>Data DO tidak ditemukan. Periksa kembali nomor yang Anda masukkan.</p>
+        </div>
+        <div v-else class="card-do">
+          <div class="card-do-header">
+            <!-- Indikator 2: mustaches -->
+            <h2>{{ hasil.nomorDO }}</h2>
+            <!-- Indikator 4: v-bind :class kondisional -->
+            <span
+              class="badge"
+              :class="{
+                'badge-success': stepAktifIndex === 2,
+                'badge-warning': stepAktifIndex === 1,
+                'badge-info':    stepAktifIndex === 0
+              }"
+              v-text="hasil.status"
+            ></span>
+          </div>
+
+          <div class="do-grid">
+            <div><span class="label">Nama Penerima</span><span class="val">{{ hasil.nama }}</span></div>
+            <div><span class="label">NIM</span><span class="val">{{ hasil.nim }}</span></div>
+            <!-- Indikator 7: filter upper -->
+            <div><span class="label">Ekspedisi</span><span class="val">{{ $filters.upper(hasil.ekspedisi) }}</span></div>
+            <!-- Indikator 7: filter tanggalPanjang -->
+            <div><span class="label">Tanggal Kirim</span><span class="val">{{ $filters.tanggalPanjang(hasil.tanggalKirim) }}</span></div>
+            <div><span class="label">Paket</span><span class="val">{{ hasil.paket }}</span></div>
+            <!-- Indikator 7: filter rupiah -->
+            <div><span class="label">Total</span><span class="val">{{ $filters.rupiah(hasil.total) }}</span></div>
+            <div class="do-wide">
+              <span class="label">Catatan</span>
+              <!-- Indikator 2: v-html -->
+              <span class="val" v-html="hasil.catatanHTML"></span>
+            </div>
+          </div>
+
+          <!-- Indikator 1 & 8: komponen tracking-timeline (Property Template) -->
+          <tracking-timeline :steps="stepList" :aktif-index="stepAktifIndex"></tracking-timeline>
+
+          <div class="card-do-actions">
+            <button class="btn btn-primary" @click="tandaiSelesai" :disabled="stepAktifIndex === 2">
+              <i class="fa-solid fa-check"></i> Tandai Diterima
+            </button>
+            <button class="btn btn-ghost" @click="panelRiwayatTerbuka = !panelRiwayatTerbuka">
+              {{ panelRiwayatTerbuka ? 'Sembunyikan' : 'Tampilkan' }} Riwayat
+            </button>
+          </div>
+
+          <!-- Indikator 3: v-show untuk panel riwayat -->
+          <div class="timeline" v-show="panelRiwayatTerbuka">
+            <h3>Riwayat Tracking</h3>
+            <!-- Indikator 6: v-for zero-based index -->
+            <div class="timeline-row" v-for="(p, i) in perjalananTerbalik" :key="i">
+              <div class="timeline-time">{{ p.waktu }}</div>
+              <div class="timeline-desc">{{ p.keterangan }}</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Direktori DO per status — Indikator 6: v-for NAME-BASED index (Object key) -->
+      <section class="form-section">
+        <h2><i class="fa-solid fa-folder-tree"></i> Direktori DO per Status</h2>
+        <div class="status-grid">
+          <div class="status-col" v-for="(daftar, namaStatus) in daftarPerStatus" :key="namaStatus">
+            <h3>{{ namaStatus }} <small>({{ daftar.length }})</small></h3>
+            <!-- Indikator 3: v-if / v-else -->
+            <ul v-if="daftar.length > 0">
+              <li v-for="d in daftar" :key="d.nomorDO">
+                <button class="riwayat-btn" @click="pakaiRiwayat(d.nomorDO)">
+                  <span class="riwayat-no">{{ d.nomorDO }}</span>
+                  <span class="riwayat-nama">{{ d.nama }}</span>
+                </button>
+              </li>
+            </ul>
+            <p v-else class="muted"><em>Tidak ada DO.</em></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Riwayat pencarian — Indikator 3: v-if -->
+      <section class="form-section" v-if="riwayatPencarian.length > 0">
+        <div class="riwayat-head">
+          <h2><i class="fa-solid fa-clock-rotate-left"></i> Pencarian Terakhir</h2>
+          <button class="btn btn-ghost btn-sm" @click="hapusRiwayat">Hapus Semua</button>
+        </div>
+        <ul class="riwayat-list">
+          <li v-for="r in riwayatPencarian" :key="r.nomorDO">
+            <button class="riwayat-btn" @click="pakaiRiwayat(r.nomorDO)">
+              <span class="riwayat-no">{{ r.nomorDO }}</span>
+              <span class="riwayat-nama">{{ r.nama }}</span>
+              <span class="riwayat-waktu">{{ r.waktu }}</span>
+            </button>
+          </li>
+        </ul>
+      </section>
+    </main>
+
+    <footer class="page-footer">Tugas Praktik 3 — Vue.js</footer>
+  </div>
+
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <script src="js/dataBahanAjar.js"></script>
+  <script src="js/filters.js"></script>
+  <script src="js/components/AppNavbar.js"></script>
+  <script src="js/components/TrackingTimeline.js"></script>
+  <script src="js/tracking-app.js"></script>
+</body>
+</html>

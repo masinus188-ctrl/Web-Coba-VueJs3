@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stok Bahan Ajar | Tugas Praktik 3 Vue.js</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+</head>
+<body>
+  <!-- ESC & Ctrl+K ditangani via window.addEventListener di stok-app.js (lebih reliabel) -->
+  <div id="app" class="page-wrap">
+
+    <app-navbar aktif="stok"></app-navbar>
+
+    <main class="page-main">
+      <header class="page-header">
+        <h1>Stok Bahan Ajar</h1>
+        <p>
+          Kelola stok BMP per UPBJJ &middot; Hari ini
+          <strong>{{ tanggalIni }}</strong>.
+          Tekan <kbd>Ctrl</kbd>+<kbd>K</kbd> untuk fokus pencarian,
+          <kbd>Esc</kbd> untuk menutup modal.
+        </p>
+      </header>
+
+      <!-- Indikator 1 & 8: Komponen ringkasan via Property Template -->
+      <stok-ringkasan
+        :total="stok.length"
+        :menipis="jumlahMenipis"
+        :habis="jumlahHabis"
+        :nilai="totalNilaiStok"
+      ></stok-ringkasan>
+
+      <!-- Indikator 6: v-for NAME-BASED index (Object key) -->
+      <section class="stat-upbjj">
+        <h2><i class="fa-solid fa-chart-column"></i> Distribusi Item per UPBJJ</h2>
+        <div class="stat-row">
+          <div class="stat-chip" v-for="(jumlah, namaUpbjj) in statistikPerUpbjj" :key="namaUpbjj">
+            <span class="stat-name">{{ namaUpbjj }}</span>
+            <span class="stat-val">{{ jumlah }} item</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Toolbar pencarian & filter -->
+      <section class="toolbar">
+        <div class="toolbar-row">
+          <input
+            ref="inputCari"
+            type="text"
+            v-model="query"
+            placeholder="Cari judul / kode bahan ajar… (Ctrl+K)"
+            class="input-search"
+            @keyup.enter="togglePanelFilter"
+          />
+          <select v-model="filterUpbjj" class="input-select" title="Filter UPBJJ">
+            <option value="Semua">Semua UPBJJ</option>
+            <option v-for="u in upbjjList" :key="u" :value="u">{{ u }}</option>
+          </select>
+          <button class="btn btn-secondary" @click="togglePanelFilter">
+            <i class="fa-solid fa-sliders"></i> Filter Lanjutan
+          </button>
+          <button class="btn btn-ghost" @click="resetFilter">Reset</button>
+        </div>
+
+        <!-- Indikator 3: v-show untuk panel filter -->
+        <div class="toolbar-row panel-filter" v-show="panelFilterTerbuka">
+          <label>
+            Kategori:
+            <select v-model="filterKategori" class="input-select">
+              <option value="Semua">Semua</option>
+              <option v-for="k in kategoriList" :key="k" :value="k">{{ k }}</option>
+            </select>
+          </label>
+          <label>
+            Urut berdasarkan:
+            <select v-model="sortBy" class="input-select">
+              <option value="judul">Judul (A-Z)</option>
+              <option value="qty">Jumlah Stok (terbanyak)</option>
+              <option value="harga">Harga (tertinggi)</option>
+            </select>
+          </label>
+          <!-- Indikator 2: v-text -->
+          <span class="filter-info">
+            UPBJJ aktif: <strong v-text="filterUpbjj"></strong>
+          </span>
+        </div>
+      </section>
+
+      <!-- Indikator 3: v-if / v-else-if untuk pesan alert -->
+      <div v-if="pesanInfo"   class="alert alert-success">{{ pesanInfo }}</div>
+      <div v-else-if="pesanKosong" class="alert alert-warn">{{ pesanKosong }}</div>
+
+      <!-- Indikator 3: v-if / v-else untuk daftar card vs empty state -->
+      <!-- Indikator 1 & 8: stok-card sebagai custom element + Property Template + emit -->
+      <section class="grid-cards" v-if="stokTampil.length > 0">
+        <stok-card
+          v-for="item in stokTampil"
+          :key="item.kode"
+          :item="item"
+          @tambah="(it) => tambahQty(it,  1)"
+          @kurang="(it) => tambahQty(it, -1)"
+          @hapus="hapusStok"
+          @detail="bukaDetail"
+        ></stok-card>
+      </section>
+      <div v-else class="empty-state">
+        <i class="fa-solid fa-box-open fa-2x"></i>
+        <p>Tidak ada data sesuai filter.</p>
+      </div>
+
+      <!-- Form tambah stok — validasi input + keyboard Enter via @submit.prevent -->
+      <section class="form-section">
+        <h2><i class="fa-solid fa-plus-circle"></i> Tambah Bahan Ajar</h2>
+        <form @submit.prevent="tambahStok" class="form-grid">
+          <label>Kode <small>(min 3 karakter)</small>
+            <input v-model="form.kode" type="text" placeholder="Mis. EKMA4567"
+                   :class="{ 'input-error': formError && !form.kode.trim() }" />
+          </label>
+          <label>Judul
+            <input v-model="form.judul" type="text" placeholder="Judul bahan ajar"
+                   :class="{ 'input-error': formError && !form.judul.trim() }" />
+          </label>
+          <label>Kategori
+            <select v-model="form.kategori">
+              <option v-for="k in kategoriList" :key="k" :value="k">{{ k }}</option>
+            </select>
+          </label>
+          <label>UPBJJ
+            <select v-model="form.upbjj">
+              <option v-for="u in upbjjList" :key="u" :value="u">{{ u }}</option>
+            </select>
+          </label>
+          <label>Lokasi Rak
+            <input v-model="form.lokasiRak" type="text" placeholder="Mis. R2-A1" />
+          </label>
+          <label>Harga (Rp)
+            <input v-model.number="form.harga" type="number" min="0" />
+          </label>
+          <label>Jumlah Stok
+            <input v-model.number="form.qty" type="number" min="0" />
+          </label>
+          <label>Safety Stock
+            <input v-model.number="form.safety" type="number" min="0" />
+          </label>
+          <label class="form-wide">Catatan (boleh memakai HTML)
+            <input v-model="form.catatanHTML" type="text" placeholder="&lt;em&gt;Cetak ulang&lt;/em&gt;" />
+          </label>
+
+          <!-- Indikator 3: v-if untuk pesan error validasi -->
+          <div v-if="formError" class="alert alert-error form-wide">{{ formError }}</div>
+
+          <div class="form-actions form-wide">
+            <!-- Indikator 4: v-bind :disabled -->
+            <button type="submit" class="btn btn-primary" :disabled="!formIsValid">
+              <i class="fa-solid fa-floppy-disk"></i> Simpan
+            </button>
+            <button type="button" class="btn btn-ghost" @click="resetForm">Bersihkan</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Indikator 1 & 8: modal-detail sebagai custom element + Property Template -->
+      <modal-detail :show="modalShow" :item="modalItem" @close="tutupDetail"></modal-detail>
+    </main>
+
+    <footer class="page-footer">Tugas Praktik 3 — Vue.js</footer>
+  </div>
+
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <script src="js/dataBahanAjar.js"></script>
+  <script src="js/filters.js"></script>
+  <script src="js/components/AppNavbar.js"></script>
+  <script src="js/components/StokRingkasan.js"></script>
+  <script src="js/components/StokCard.js"></script>
+  <script src="js/components/ModalDetail.js"></script>
+  <script src="js/stok-app.js"></script>
+</body>
+</html>
